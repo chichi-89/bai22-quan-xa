@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sứ Mệnh Quần Xã - Sinh Học 12</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;800&display=swap');
+        body { 
+            font-family: 'Lexend', sans-serif; 
+            background: #ecfdf5; 
+            overflow: hidden; /* Ngăn cuộn trang chính */
+            touch-action: manipulation;
+        }
+        .gradient-bg { background: linear-gradient(135deg, #065f46 0%, #059669 100%); }
+        .card-shadow { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .drop-zone { min-height: 60px; border: 2px dashed #cbd5e1; transition: all 0.3s; }
+        .drop-zone.active { border-color: #10b981; background: #f0fdf4; }
+        .draggable { cursor: grab; user-select: none; touch-action: none; }
+        .wildcard-flash { animation: flash 1s infinite; }
+        @keyframes flash { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        /* Đảm bảo toàn bộ nội dung nằm trong màn hình */
+        .game-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+    </style>
+</head>
+<body class="bg-emerald-50">
+
+    <!-- Màn hình bắt đầu -->
+    <div id="start-screen" class="game-container justify-center text-center animate__animated animate__fadeIn">
+        <div class="mb-6">
+            <span class="text-6xl">🌍</span>
+            <h1 class="text-3xl font-extrabold text-emerald-900 mt-4">Sứ Mệnh Quần Xã</h1>
+            <p class="text-emerald-700 mt-2 italic text-sm">Làm chủ các mối quan hệ - Cân bằng hệ sinh thái</p>
+        </div>
+        <div class="bg-white p-6 rounded-3xl card-shadow border-2 border-emerald-100">
+            <input type="text" id="player-name" placeholder="Tên nhà sinh thái học..." class="w-full p-3 border-2 border-emerald-50 rounded-xl mb-4 focus:outline-none focus:border-emerald-500 text-base">
+            <button onclick="startGame()" class="w-full gradient-bg text-white font-bold py-3 rounded-xl text-lg hover:scale-105 transition-transform shadow-lg uppercase">BẮT ĐẦU</button>
+        </div>
+    </div>
+
+    <!-- Màn hình chơi Game -->
+    <div id="game-screen" class="hidden game-container animate__animated animate__fadeIn">
+        <!-- Header: Tên & Điểm -->
+        <div class="flex justify-between items-center mb-2 bg-white p-3 rounded-2xl shadow-sm border border-emerald-100">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full gradient-bg flex items-center justify-center text-white font-bold text-xs" id="avatar-init">?</div>
+                <div class="leading-tight">
+                    <span id="display-name" class="font-bold text-emerald-900 text-sm block truncate w-24">---</span>
+                    <span id="score" class="font-extrabold text-orange-500 text-xs">0 điểm</span>
+                </div>
+            </div>
+            <span id="question-nav" class="bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-bold">1/8</span>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full bg-gray-200 rounded-full h-1.5 mb-4">
+            <div id="progress" class="gradient-bg h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+
+        <!-- Thẻ câu hỏi -->
+        <div id="question-card" class="bg-white p-5 rounded-[2rem] card-shadow relative border-b-4 border-emerald-600 flex-grow flex flex-col justify-center overflow-y-auto">
+            <div id="wildcard-alert" class="hidden absolute top-0 left-0 w-full bg-yellow-400 py-1 text-center font-bold text-[10px] uppercase wildcard-flash">
+                ⚡ ĐỘT BIẾN: ĐIỂM X2 ⚡
+            </div>
+
+            <div id="q-content" class="w-full">
+                <!-- Nội dung câu hỏi -->
+            </div>
+        </div>
+
+        <!-- Vùng phản hồi kết quả (Feedback) cố định chiều cao -->
+        <div id="feedback-container" class="h-32 mt-3 flex items-center justify-center">
+            <div id="feedback" class="hidden w-full p-3 rounded-2xl text-center font-bold animate__animated text-sm overflow-y-auto max-h-full"></div>
+        </div>
+    </div>
+
+    <!-- Màn hình kết thúc -->
+    <div id="end-screen" class="hidden game-container justify-center text-center animate__animated animate__zoomIn">
+        <div class="bg-white p-8 rounded-[2.5rem] card-shadow border-4 border-emerald-500">
+            <div class="text-5xl mb-3">🎖️</div>
+            <h2 class="text-2xl font-extrabold text-gray-800 uppercase">Kết thúc nhiệm vụ</h2>
+            <p id="final-stats" class="text-lg text-emerald-700 mt-2 font-semibold">Ghi được: 0 điểm</p>
+            <div id="rank-badge" class="mt-3 inline-block bg-emerald-50 text-emerald-700 px-4 py-1 rounded-full font-bold border border-emerald-200 text-xs uppercase">Hạng: ---</div>
+            <button onclick="location.reload()" class="w-full mt-6 bg-gray-900 text-white font-bold py-3 rounded-xl text-base hover:bg-black transition-colors shadow-xl">CHƠI LẠI</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                type: "theory",
+                q: "Đặc điểm chung của các mối quan hệ ĐỐI KHÁNG là gì?",
+                options: ["Cùng có lợi", "Ít nhất một loài bị hại", "Cùng có hại", "Không loài nào bị hại"],
+                correct: 1,
+                icon: "⚔️",
+                fact: "Đối kháng gồm: cạnh tranh, ký sinh, ăn thịt, ức chế. Một bên luôn chịu thiệt (-)."
+            },
+            {
+                type: "drag",
+                q: "Xác định lợi/hại trong quan hệ CỘNG SINH:",
+                labels: ["Loài 1", "Loài 2"],
+                correctKeys: ["+", "+"],
+                icon: "🤝",
+                fact: "Cộng sinh là quan hệ bắt buộc, cả hai cùng có lợi (+/+)."
+            },
+            {
+                type: "theory",
+                q: "Phong lan bám trên cây thân gỗ là quan hệ gì?",
+                options: ["Ký sinh", "Hội sinh", "Hợp tác", "Cộng sinh"],
+                correct: 1,
+                icon: "🌿",
+                fact: "Phong lan có lợi (+), cây gỗ không bị ảnh hưởng (0)."
+            },
+            {
+                type: "drag",
+                q: "Xác định lợi/hại trong quan hệ KÝ SINH:",
+                labels: ["Vật ký sinh", "Vật chủ"],
+                correctKeys: ["+", "-"],
+                icon: "🦟",
+                fact: "Ký sinh lấy dinh dưỡng (+) và gây hại cho vật chủ (-)."
+            },
+            {
+                type: "theory",
+                q: "Tảo tiết chất độc làm chết cá xung quanh là quan hệ:",
+                options: ["Cạnh tranh", "Ký sinh", "Ức chế - cảm nhiễm", "Ăn thịt"],
+                correct: 2,
+                icon: "🧪",
+                fact: "Tảo vô tình gây hại cho loài khác (-) mà không có lợi gì (0)."
+            },
+            {
+                type: "drag",
+                q: "Xác định bản chất quan hệ HỘI SINH:",
+                labels: ["Loài có lợi", "Loài vật chủ"],
+                correctKeys: ["+", "0"],
+                icon: "🏢",
+                fact: "Một bên có lợi (+), bên kia trung tính (0)."
+            },
+            {
+                type: "theory",
+                q: "Hải quỳ và Cua ẩn sĩ sống cùng nhau là quan hệ gì?",
+                options: ["Cộng sinh", "Hợp tác", "Hội sinh", "Ký sinh"],
+                correct: 1,
+                icon: "🐚",
+                fact: "Cả hai có lợi (+/+) nhưng không bắt buộc phải sống cùng nhau."
+            },
+            {
+                type: "theory",
+                q: "Cạnh tranh cùng loài xảy ra khi nào?",
+                options: ["Nguồn sống dồi dào", "Mật độ quá cao", "Môi trường ổn định", "Khi cùng có lợi"],
+                correct: 1,
+                icon: "📉",
+                fact: "Khi mật độ cao, thiếu thức ăn/nơi ở, các cá thể sẽ cạnh tranh để sinh tồn."
+            }
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+        let isWildcard = false;
+        let dragValues = {};
+
+        function startGame() {
+            const name = document.getElementById('player-name').value;
+            if (!name) return;
+            document.getElementById('display-name').innerText = name;
+            document.getElementById('avatar-init').innerText = name[0].toUpperCase();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentQ >= questions.length) return endGame();
+
+            isWildcard = Math.random() < 0.3;
+            document.getElementById('wildcard-alert').classList.toggle('hidden', !isWildcard);
+            document.getElementById('question-nav').innerText = `${currentQ + 1}/${questions.length}`;
+            document.getElementById('progress').style.width = `${(currentQ / questions.length) * 100}%`;
+
+            const q = questions[currentQ];
+            const container = document.getElementById('q-content');
+            container.innerHTML = `<div class="text-center"><span class="text-4xl block">${q.icon}</span><h2 class="text-lg font-bold text-gray-800 mt-2">${q.q}</h2></div>`;
+
+            if (q.type === "theory") {
+                const optDiv = document.createElement('div');
+                optDiv.className = "grid grid-cols-1 gap-2 mt-4";
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "p-3 border-2 border-emerald-50 rounded-xl text-left text-sm font-semibold hover:bg-emerald-50 hover:border-emerald-500 transition-all";
+                    btn.innerText = opt;
+                    btn.onclick = () => checkAnswer(idx);
+                    optDiv.appendChild(btn);
+                });
+                container.appendChild(optDiv);
+            } else {
+                renderDragDrop(q, container);
+            }
+        }
+
+        function renderDragDrop(q, container) {
+            dragValues = {};
+            const dragContainer = document.createElement('div');
+            dragContainer.className = "mt-4 space-y-4";
+            
+            const sourceDiv = document.createElement('div');
+            sourceDiv.className = "flex justify-center gap-3";
+            ["+", "-", "0"].forEach(val => {
+                const item = document.createElement('div');
+                item.className = "draggable w-12 h-12 rounded-full gradient-bg text-white flex items-center justify-center text-xl font-bold shadow-md active:scale-90";
+                item.innerText = val;
+                item.onclick = () => {
+                    document.querySelectorAll('.draggable').forEach(d => d.classList.remove('ring-4', 'ring-yellow-400'));
+                    item.classList.add('ring-4', 'ring-yellow-400');
+                    window.currentSelection = val;
+                };
+                sourceDiv.appendChild(item);
+            });
+
+            const dropArea = document.createElement('div');
+            dropArea.className = "flex justify-around gap-2";
+            q.labels.forEach((label, idx) => {
+                const zoneWrap = document.createElement('div');
+                zoneWrap.className = "text-center flex-1";
+                zoneWrap.innerHTML = `<p class="text-[10px] font-bold text-emerald-700 mb-1">${label}</p>`;
+                
+                const zone = document.createElement('div');
+                zone.className = "drop-zone w-full rounded-xl flex items-center justify-center text-2xl font-black text-emerald-600 bg-gray-50 border-2";
+                zone.onclick = () => {
+                   if(window.currentSelection) {
+                        zone.innerText = window.currentSelection;
+                        dragValues[idx] = window.currentSelection;
+                        zone.classList.add('bg-emerald-50', 'border-emerald-500');
+                        checkDragComplete(q);
+                   }
+                };
+                zoneWrap.appendChild(zone);
+                dropArea.appendChild(zoneWrap);
+            });
+
+            dragContainer.appendChild(sourceDiv);
+            dragContainer.appendChild(dropArea);
+            const hint = document.createElement('p');
+            hint.className = "text-center text-[10px] text-gray-400 italic";
+            hint.innerText = "Bấm chọn biểu tượng rồi bấm vào ô trống";
+            dragContainer.appendChild(hint);
+            container.appendChild(dragContainer);
+        }
+
+        function checkDragComplete(q) {
+            if (Object.keys(dragValues).length === q.labels.length) {
+                const isCorrect = q.correctKeys.every((val, idx) => dragValues[idx] === val);
+                checkAnswer(isCorrect ? "DRAG_OK" : "DRAG_FAIL");
+            }
+        }
+
+        function checkAnswer(result) {
+            const q = questions[currentQ];
+            const feedback = document.getElementById('feedback');
+            feedback.classList.remove('hidden', 'animate__bounceIn', 'animate__shakeX');
+            
+            let isCorrect = (q.type === "theory" && result === q.correct) || result === "DRAG_OK";
+            let pointsGained = 0;
+
+            if (isCorrect) {
+                pointsGained = isWildcard ? 200 : 100;
+                score += pointsGained;
+                feedback.innerHTML = `✅ ĐÚNG RỒI! <span class="text-emerald-500">+${pointsGained}đ</span><br><span class="font-normal text-gray-600 text-xs">${q.fact}</span>`;
+                feedback.className = "w-full p-3 rounded-2xl text-center font-bold animate__animated animate__bounceIn bg-green-50 text-green-700 border border-green-200 text-sm";
+            } else {
+                const correctAns = q.type === "theory" ? q.options[q.correct] : q.correctKeys.join(" / ");
+                feedback.innerHTML = `❌ SAI MẤT RỒI!<br><span class="font-normal text-gray-600 text-xs">Đáp án: ${correctAns}. ${q.fact}</span>`;
+                feedback.className = "w-full p-3 rounded-2xl text-center font-bold animate__animated animate__shakeX bg-red-50 text-red-700 border border-red-200 text-sm";
+            }
+
+            document.getElementById('score').innerText = `${score} điểm`;
+            document.querySelectorAll('button, .draggable, .drop-zone').forEach(el => el.style.pointerEvents = 'none');
+
+            setTimeout(() => {
+                feedback.classList.add('hidden');
+                currentQ++;
+                window.currentSelection = null;
+                showQuestion();
+            }, 3000);
+        }
+
+        function endGame() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+            document.getElementById('final-stats').innerText = `Tổng điểm: ${score}`;
+            
+            let rank = "Cấp độ: Tập sự";
+            if (score >= 1000) rank = "Cấp độ: CHUYÊN GIA 🌟";
+            else if (score >= 700) rank = "Cấp độ: NHÀ SINH THÁI 🧬";
+            else if (score >= 400) rank = "Cấp độ: SINH VẬT THÍCH NGHI 🦎";
+            document.getElementById('rank-badge').innerText = rank;
+        }
+    </script>
+</body>
+</html>
